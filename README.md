@@ -54,6 +54,22 @@ ssh -p 2222 -o StrictHostKeyChecking=no root@127.0.0.1
 # password: your_password
 ```
 
+## Failed login logging
+
+Failed proxy authentication attempts are written to **syslog** (facility `AUTH`, ident `ssh-proxy`):
+
+```bash
+journalctl -t ssh-proxy -f
+# or on many Linux systems:
+grep ssh-proxy /var/log/auth.log
+```
+
+Example message:
+
+```
+Failed login for user 'root' from 127.0.0.1:54321 method=password (authentication failed)
+```
+
 ## Security
 
 For local development only: backend host keys are auto-accepted; credentials are fixed in config.

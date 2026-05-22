@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import signal
 from struct import unpack
 from typing import TYPE_CHECKING
 
 from twisted.conch.endpoints import AuthenticationFailed
 from twisted.conch.ssh.channel import SSHChannel
+from twisted.conch.ssh.common import getNS
 from twisted.conch.ssh.connection import SSHConnection
 from twisted.conch.ssh.session import packRequest_pty_req, packRequest_window_change
 from twisted.conch.ssh.transport import SSHClientTransport
@@ -139,6 +141,7 @@ class ShellBackendChannel(SSHChannel):
         self._modes = modes
         self._frontend_proto: ProcessProtocol | None = None
         self._reason: Failure | None = None
+        self._exit_notified = False
 
     def openFailed(self, reason: Failure) -> None:
         self._shell_connected.errback(reason)
@@ -171,15 +174,30 @@ class ShellBackendChannel(SSHChannel):
 
     def request_exit_status(self, data: bytes) -> None:
         (status,) = unpack(">L", data)
-        if status != 0:
-            self._reason = Failure(ProcessTerminated(status, None, None))
+        self._reason = Failure(ProcessTerminated(status, None, None))
+
+    def request_exit_signal(self, data: bytes) -> None:
+        short_signal, rest = getNS(data)
+        signal_name = f"SIG{nativeString(short_signal)}"
+        signal_id = getattr(signal, signal_name, -1)
+        self._reason = Failure(ProcessTerminated(None, signal_id, None))
+
+    def _notify_frontend_exit(self) -> None:
+        """Propagate backend shell exit to the client SSH session."""
+        if self._frontend_proto is None or self._exit_notified:
+            return
+        self._exit_notified = True
+        proto = self._frontend_proto
+        reason = self._reason or Failure(ProcessTerminated(0, None, None))
+        proto.inConnectionLost()
+        proto.outConnectionLost()
+        proto.errConnectionLost()
+        proto.processEnded(reason)
 
     def closed(self) -> None:
+        self._notify_frontend_exit()
         self._helper.cleanup_connection(self.conn, False)
-        if self._frontend_proto is not None and self._frontend_proto.transport:
-            reason = self._reason or Failure(ConnectionDone("ssh channel closed"))
-            self._frontend_proto.transport.loseConnection()
-            self._frontend_proto.processEnded(reason)
+        self._frontend_proto = None
 
 
 class _ShellBridgeTransport:

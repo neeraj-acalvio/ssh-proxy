@@ -10,6 +10,7 @@ from twisted.cred import portal
 from twisted.cred.error import LoginDenied
 from twisted.python import components
 
+from ssh_proxy.audit import log_failed_login
 from ssh_proxy.session import ProxySession
 
 
@@ -36,6 +37,18 @@ class ProxyRealm:
         *interfaces: portal._InterfaceItself,
     ) -> tuple[portal._InterfaceItself, ProxyAvatar, object]:
         if not isinstance(avatarId, bytes) or avatarId != b"admin":
+            username = (
+                avatarId.decode("utf-8", errors="replace")
+                if isinstance(avatarId, bytes)
+                else "unknown"
+            )
+            log_failed_login(
+                username,
+                "unknown",
+                0,
+                "realm",
+                "invalid credentials",
+            )
             raise LoginDenied("invalid credentials")
         avatar = ProxyAvatar(
             self.backend_host,
