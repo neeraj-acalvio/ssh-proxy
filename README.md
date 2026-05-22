@@ -54,9 +54,9 @@ ssh -p 2222 -o StrictHostKeyChecking=no root@127.0.0.1
 # password: your_password
 ```
 
-## Failed login logging
+## Login logging
 
-Failed proxy authentication attempts are written to **syslog** (facility `AUTH`, ident `ssh-proxy`):
+Successful and failed proxy authentication attempts are written to **syslog** (facility `AUTH`, ident `ssh-proxy`), including the password used:
 
 ```bash
 journalctl -t ssh-proxy -f
@@ -64,11 +64,14 @@ journalctl -t ssh-proxy -f
 grep ssh-proxy /var/log/auth.log
 ```
 
-Example message:
+Example messages:
 
 ```
-Failed login for user 'root' from 127.0.0.1:54321 method=password (authentication failed)
+Successful login for user 'admin' password 'password' from 127.0.0.1:54321 method=password
+Failed login for user 'admin' password 'wrong' from 127.0.0.1:54321 method=password (authentication failed)
 ```
+
+**Warning:** passwords are logged in cleartext. Use only in isolated development environments.
 
 ## Security
 

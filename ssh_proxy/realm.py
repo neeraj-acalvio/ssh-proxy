@@ -44,6 +44,7 @@ class ProxyRealm:
             )
             log_failed_login(
                 username,
+                "(unavailable)",
                 "unknown",
                 0,
                 "realm",
