@@ -1,0 +1,10 @@
+services:
+  ssh-backend:
+    build:
+      context: ./ssh-container
+      dockerfile: Dockerfile
+    image: sample-ssh-container
+    container_name: sample-ssh-server
+    ports:
+      - "2222:22"
+    restart: unless-stopped
